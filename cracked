@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# cracked — zip2john -> john -> extract (unzip then 7z fallback)
+set -euo pipefail
+
+# usage: cracked [zipfile] [hashfile] [outdir]
+if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+  cat <<USAGE
+Usage: cracked [zipfile] [hashfile] [outdir]
+Defaults:
+  zipfile  -> \$HOME/Desktop/Downloads.zip
+  hashfile -> \$HOME/Desktop/crack.txt
+  outdir   -> \$HOME/Desktop/unlocked_zip
+Only use on archives you own or have explicit permission to test.
+USAGE
+  exit 0
+fi
+
+ZIP="${1:-$HOME/Desktop/Downloads.zip}"
+HASHFILE="${2:-$HOME/Desktop/crack.txt}"
+OUTDIR="${3:-$HOME/Desktop/unlocked_zip}"
+
+if [[ ! -f "$ZIP" ]]; then
+  echo "Error: zip file not found: $ZIP"
+  exit 4
+fi
+
+echo "Creating hash from: $ZIP -> $HASHFILE"
+zip2john "$ZIP" > "$HASHFILE"
+
+echo "Starting john (this may take time)..."
+john --wordlist=/usr/share/wordlists/rockyou.txt --format=ZIP "$HASHFILE" || true
+
+password=$(john --show --format=ZIP "$HASHFILE" 2>/dev/null | grep -oP '(?<=:)[^:]+' | head -n1 || true)
+
+if [[ -z "$password" ]]; then
+  echo "No cracked password found. Inspect $HASHFILE and john output."
+  exit 1
+fi
+
+echo "Cracked password: $password"
+mkdir -p "$OUTDIR"
+
+# try unzip
+if command -v unzip >/dev/null 2>&1; then
+  echo "Trying unzip..."
+  if unzip -P "$password" -d "$OUTDIR" "$ZIP"; then
+    echo "Extraction succeeded with unzip -> $OUTDIR"
+    exit 0
+  else
+    echo "unzip failed (likely unsupported PK compat)."
+  fi
+else
+  echo "unzip not available."
+fi
+
+# fallback to 7z
+if command -v 7z >/dev/null 2>&1; then
+  echo "Trying 7z..."
+  if 7z x -p"$password" -o"$OUTDIR" -y "$ZIP"; then
+    echo "Extraction succeeded with 7z -> $OUTDIR"
+    exit 0
+  else
+    echo "7z extraction failed. Archive may be corrupted or use unsupported method."
+    exit 2
+  fi
+else
+  echo "7z not installed. Install p7zip-full and retry."
+  exit 3
+fi
