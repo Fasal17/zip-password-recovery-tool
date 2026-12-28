@@ -1,5 +1,4 @@
 
-````markdown
 # 🔓 Cracked — ZIP Password Recovery & Extractor
 
 A simple **Bash-based tool** for automating the recovery and extraction of password-protected ZIP files using `zip2john`, `john`, and extraction tools like `unzip` or `7z`.
@@ -13,7 +12,7 @@ A simple **Bash-based tool** for automating the recovery and extraction of passw
 - Automates `zip2john` + `john` workflow
 - Extracts recovered ZIPs automatically
 - Fallback to `7z` if `unzip` fails
-- Logs actions and results
+- Shows progress without deliberately printing recovered passwords
 - Beginner-friendly installation
 
 ---
@@ -27,7 +26,7 @@ Make sure the following packages are installed:
 ```bash
 sudo apt update
 sudo apt install -y john p7zip-full unzip
-````
+```
 
 ---
 
@@ -39,8 +38,8 @@ Clone the repository and make the script executable:
 
 ```bash
 cd ~
-git clone https://github.com/Fasal17/cracked-tool.git
-cd cracked-tool
+git clone https://github.com/Fasal17/zip-password-recovery-tool.git
+cd zip-password-recovery-tool
 chmod +x cracked
 ```
 
@@ -96,11 +95,7 @@ cracked /path/to/yourfile.zip
   ```
   unlocked_zip/
   ```
-* Logs will be stored as:
-
-  ```
-  cracked.log
-  ```
+* Output is printed to the terminal; the script does not create a log file. Treat generated hashes, extracted files and recovery history as sensitive. Recovery or extraction programs can expose passwords to local process inspection; this is a personal-lab helper, not a credential-safe production recovery service.
 
 ---
 
@@ -113,7 +108,7 @@ cracked ~/Downloads/secret.zip
 If the password is found, you’ll see:
 
 ```
-[✔] Password found: mypassword123
+Password recovered (not displayed)
 [✔] Extracted successfully to unlocked_zip/
 ```
 
@@ -125,6 +120,7 @@ To modify the script:
 
 ```bash
 nano cracked
+```
 ---
 
 ## 🐛 Troubleshooting
@@ -132,8 +128,16 @@ nano cracked
 | Problem                      | Solution                                                                            |
 | ---------------------------- | ----------------------------------------------------------------------------------- |
 | `command not found: cracked` | Ensure you made it executable (`chmod +x cracked`) or installed to `/usr/local/bin` |
-| `Permission denied`          | Run with `sudo`                                                                     |
-| `No password found`          | Try adding more wordlists in `/usr/share/wordlists/`                                |
+| `Permission denied`          | Check ownership and filesystem permissions; avoid running as root. |
+| `No password found`          | Recovery is not guaranteed. |
 | `Repository not found`       | Make sure your GitHub remote URL is correct                                         |
 
 ---
+
+## Offline safety checks
+
+Run `bash -n cracked` and `bash tests/test_cli.sh`. These checks use no protected archive, cracking program, or wordlist. Existing output and hash paths are refused rather than overwritten. Use a fresh destination.
+
+## Continuous verification
+
+The included GitHub Actions workflow runs offline checks on pushes and pull requests. It does not test external targets or perform real password recovery.

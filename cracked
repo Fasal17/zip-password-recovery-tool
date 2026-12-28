@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # cracked — zip2john -> john -> extract (unzip then 7z fallback)
 set -euo pipefail
+umask 077
 
 # usage: cracked [zipfile] [hashfile] [outdir]
 if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
@@ -24,11 +25,15 @@ if [[ ! -f "$ZIP" ]]; then
   exit 4
 fi
 
+if [[ -e "$HASHFILE" || -L "$HASHFILE" || -e "$OUTDIR" || -L "$OUTDIR" ]]; then
+  echo "Refusing to overwrite an existing hash file or output directory." >&2
+  exit 2
+fi
 echo "Creating hash from: $ZIP -> $HASHFILE"
 zip2john "$ZIP" > "$HASHFILE"
 
 echo "Starting john (this may take time)..."
-john --wordlist=/usr/share/wordlists/rockyou.txt --format=ZIP "$HASHFILE" || true
+john --wordlist=/usr/share/wordlists/rockyou.txt --format=ZIP "$HASHFILE" >/dev/null 2>&1 || true
 
 password=$(john --show --format=ZIP "$HASHFILE" 2>/dev/null | grep -oP '(?<=:)[^:]+' | head -n1 || true)
 
@@ -37,7 +42,7 @@ if [[ -z "$password" ]]; then
   exit 1
 fi
 
-echo "Cracked password: $password"
+echo "Password recovered (not displayed)."
 mkdir -p "$OUTDIR"
 
 # try unzip
@@ -56,7 +61,7 @@ fi
 # fallback to 7z
 if command -v 7z >/dev/null 2>&1; then
   echo "Trying 7z..."
-  if 7z x -p"$password" -o"$OUTDIR" -y "$ZIP"; then
+  if 7z x -p"$password" -o"$OUTDIR" -aos "$ZIP"; then
     echo "Extraction succeeded with 7z -> $OUTDIR"
     exit 0
   else
